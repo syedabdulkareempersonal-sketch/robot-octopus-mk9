@@ -1,0 +1,751 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OCTO-SYNTH MK.IX — Biomechanical Robotics & Teardown Lab</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.min.js",
+        "three/addons/": "./vendor/three/addons/"
+      }
+    }
+  </script>
+  <style>
+    @font-face {
+      font-family: "Inter";
+      src: url("./assets/fonts/Inter.ttf") format("truetype");
+      font-weight: 100 900;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "JBMono";
+      src: url("./assets/fonts/JetBrainsMono.ttf") format("truetype");
+      font-weight: 100 800;
+      font-display: swap;
+    }
+
+    :root,
+    body[data-theme="alabaster"] {
+      --bg-surface: rgba(246, 243, 236, 0.88);
+      --bg-elevated: rgba(236, 232, 223, 0.92);
+      --bg-button: rgba(226, 221, 210, 0.7);
+      --bg-button-hover: rgba(214, 208, 195, 0.95);
+      --ink-primary: #16181d;
+      --ink-secondary: #4a4e58;
+      --ink-muted: #686d78;
+      --accent: #c84317;
+      --accent-bright: #df4d1d;
+      --accent-ink: #ffffff;
+      --border-hairline: rgba(22, 24, 29, 0.14);
+      --border-strong: rgba(22, 24, 29, 0.28);
+      --shadow-panel: 0 14px 34px rgba(20, 22, 26, 0.08), 0 2px 6px rgba(20, 22, 26, 0.05);
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    }
+
+    body[data-theme="graphite"] {
+      --bg-surface: rgba(20, 22, 27, 0.88);
+      --bg-elevated: rgba(29, 32, 39, 0.94);
+      --bg-button: rgba(38, 42, 51, 0.85);
+      --bg-button-hover: rgba(52, 57, 68, 0.96);
+      --ink-primary: #f3f0e8;
+      --ink-secondary: #b5bac4;
+      --ink-muted: #888e99;
+      --accent: #e45626;
+      --accent-bright: #ff6734;
+      --accent-ink: #111317;
+      --border-hairline: rgba(243, 240, 232, 0.12);
+      --border-strong: rgba(243, 240, 232, 0.26);
+      --shadow-panel: 0 18px 42px rgba(0, 0, 0, 0.42), 0 4px 10px rgba(0, 0, 0, 0.28);
+    }
+
+    body[data-theme="blueprint"] {
+      --bg-surface: rgba(8, 22, 42, 0.88);
+      --bg-elevated: rgba(13, 33, 61, 0.94);
+      --bg-button: rgba(19, 45, 80, 0.82);
+      --bg-button-hover: rgba(28, 63, 108, 0.95);
+      --ink-primary: #e6f2ff;
+      --ink-secondary: #98c1eb;
+      --ink-muted: #6794c2;
+      --accent: #0ea5e9;
+      --accent-bright: #38bdf8;
+      --accent-ink: #061325;
+      --border-hairline: rgba(152, 193, 235, 0.16);
+      --border-strong: rgba(56, 189, 248, 0.35);
+      --shadow-panel: 0 18px 42px rgba(2, 8, 18, 0.52);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    ::selection {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border-radius: 3px;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "Inter", sans-serif;
+      color: var(--ink-primary);
+      background: #f2efe8;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    #viewport {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      cursor: grab;
+    }
+    #viewport:active {
+      cursor: grabbing;
+    }
+
+    #hud-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    /* Top Left Model Identity Header */
+    .lab-header {
+      position: fixed;
+      top: 22px;
+      left: 28px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 10px 16px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 6px;
+      box-shadow: var(--shadow-panel);
+      backdrop-filter: blur(10px);
+    }
+
+    .brand-mark {
+      width: 26px;
+      height: 26px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+    }
+
+    .header-titles h1 {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink-primary);
+      line-height: 1.2;
+    }
+
+    .header-meta {
+      font-family: "JBMono", monospace;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+
+    /* Bottom-Left Operating Mode Readout (Upgraded from reference video) */
+    .status-Hud {
+      position: fixed;
+      left: 24px;
+      bottom: 48px;
+      z-index: 10;
+      pointer-events: none;
+      padding: 10px 16px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 6px;
+      box-shadow: var(--shadow-panel);
+      backdrop-filter: blur(10px);
+    }
+
+    .mode-display {
+      font-size: clamp(26px, 3vw, 40px);
+      font-weight: 800;
+      letter-spacing: -0.035em;
+      line-height: 1.04;
+      color: var(--accent);
+      transition: filter 160ms var(--ease-out), opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
+    }
+
+    .mode-display.transitioning {
+      filter: blur(3px);
+      opacity: 0.65;
+      transform: translateY(3px);
+    }
+
+    .mode-subspec {
+      margin-top: 5px;
+      font-family: "JBMono", monospace;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Bottom Operation Log Bar */
+    .operation-log-bar {
+      position: fixed;
+      left: 0;
+      right: 314px;
+      bottom: 0;
+      height: 36px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 0 24px;
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border-hairline);
+      font-family: "JBMono", monospace;
+      font-size: 11px;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+      backdrop-filter: blur(10px);
+    }
+
+    .log-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    #hud-log-msg {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    #hud-log-time {
+      flex-shrink: 0;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    .log-tag {
+      font-weight: 700;
+      color: var(--ink-primary);
+      letter-spacing: 0.05em;
+    }
+
+    .log-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex-shrink: 0;
+    }
+
+    /* Right-Hand Engineering Control Dock */
+    .control-dock {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 314px;
+      z-index: 12;
+      background: var(--bg-surface);
+      border-left: 1px solid var(--border-hairline);
+      box-shadow: var(--shadow-panel);
+      backdrop-filter: blur(14px);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 20px 18px 24px;
+      gap: 22px;
+    }
+
+    .dock-section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .dock-heading-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .dock-heading {
+      font-family: "JBMono", monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--ink-primary);
+    }
+
+    .dock-count {
+      font-family: "JBMono", monospace;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Interactive Buttons */
+    button {
+      font-family: "JBMono", monospace;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-primary);
+      background: var(--bg-button);
+      border: 1px solid var(--border-hairline);
+      border-radius: 4px;
+      padding: 8px 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-variant-numeric: tabular-nums;
+      transition:
+        transform 150ms var(--ease-out),
+        background-color 150ms ease-out,
+        border-color 150ms ease-out,
+        color 150ms ease-out;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      button:hover {
+        background: var(--bg-button-hover);
+        border-color: var(--border-strong);
+      }
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    button.active {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+    }
+
+    /* Auto Tour Bar Button */
+    .tour-button {
+      width: 100%;
+      padding: 9px 12px;
+      font-weight: 700;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .tour-progress-track {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 3px;
+      background: rgba(0, 0, 0, 0.16);
+    }
+
+    #tour-progress-fill {
+      width: 100%;
+      height: 100%;
+      background: currentColor;
+      transform-origin: left center;
+      transform: scaleX(0);
+    }
+
+    /* Mode Matrix Grid */
+    .mode-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .mode-grid button.span-2 {
+      grid-column: span 2;
+    }
+
+    .key-hint {
+      font-size: 10px;
+      opacity: 0.72;
+    }
+
+    /* Display & Studio Toggles */
+    .toggle-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .theme-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+
+    .theme-strip button {
+      justify-content: center;
+      padding: 6px 4px;
+      font-size: 10.5px;
+    }
+
+    /* Sliders */
+    .slider-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .slider-label-line {
+      display: flex;
+      justify-content: space-between;
+      font-family: "JBMono", monospace;
+      font-size: 10.5px;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      background: var(--bg-button);
+      border: 1px solid var(--border-hairline);
+      border-radius: 3px;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      background: var(--accent);
+      border: 1px solid #ffffff;
+      transition: transform 120ms var(--ease-out);
+    }
+
+    input[type="range"]::-webkit-slider-thumb:active {
+      transform: scale(1.15);
+    }
+
+    input[type="range"]:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Subsystems List (01..06) */
+    .subsystem-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .sub-btn {
+      width: 100%;
+      padding: 8px 10px;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .sub-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .sub-idx {
+      font-weight: 700;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sub-btn.active .sub-idx,
+    .sub-btn.active .sub-meta {
+      color: var(--accent-ink);
+    }
+
+    .sub-meta {
+      font-size: 10px;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    @media (max-width: 860px) {
+      .control-dock {
+        width: 260px;
+      }
+      .operation-log-bar {
+        right: 260px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body data-theme="alabaster">
+  <!-- 3D WebGL Viewport -->
+  <div id="viewport" role="region" aria-label="Interactive 3D Biomechanical Octopus Viewport"></div>
+
+  <!-- 2D Projected Engineering Callouts & Orbital Calibration Rings -->
+  <canvas id="hud-canvas"></canvas>
+
+  <!-- Top-Left Identity Bar -->
+  <header class="lab-header">
+    <div class="brand-mark" aria-hidden="true">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+        <circle cx="12" cy="9" r="5" />
+        <circle cx="10" cy="9" r="1.2" fill="currentColor" />
+        <circle cx="14" cy="9" r="1.2" fill="currentColor" />
+        <path d="M8 13.5C6 16.5 4 17.5 3 20" stroke-linecap="round" />
+        <path d="M10 14C9 17.5 8 19.5 7 21.5" stroke-linecap="round" />
+        <path d="M14 14C15 17.5 16 19.5 17 21.5" stroke-linecap="round" />
+        <path d="M16 13.5C18 16.5 20 17.5 21 20" stroke-linecap="round" />
+      </svg>
+    </div>
+    <div class="header-titles">
+      <h1>OCTO-SYNTH MK.IX</h1>
+      <div class="header-meta">600-PART ARTICULATED RIG  ·  DRAG TO ORBIT  ·  CLICK PART TO ISOLATE</div>
+    </div>
+  </header>
+
+  <!-- Bottom-Left Live Operating Mode Readout -->
+  <section class="status-Hud" aria-live="polite">
+    <h2 id="hud-mode-title" class="mode-display">JETTING</h2>
+    <div id="hud-mode-subtitle" class="mode-subspec">VECTOR THRUST  ·  3.4 M/S</div>
+  </section>
+
+  <!-- Bottom Operation Log Ticker -->
+  <footer class="operation-log-bar">
+    <div class="log-left">
+      <span class="log-dot" aria-hidden="true"></span>
+      <span class="log-tag">OPERATION LOG</span>
+      <span id="hud-log-msg">SYS-02 // SIPHON JET PROPULSION · MANTLE PITCH −52° · BUNDLED RECOVERY</span>
+    </div>
+    <div id="hud-log-time">T+00:00.00</div>
+  </footer>
+
+  <!-- Right-Hand Engineering Control Dock -->
+  <aside class="control-dock" aria-label="Laboratory Controls and Subsystem Teardown">
+    <!-- Section 1: Operating & Teardown Modes -->
+    <section class="dock-section">
+      <div class="dock-heading-row">
+        <h2 class="dock-heading">ASSEMBLY STATE</h2>
+        <span class="dock-count">7 MODES</span>
+      </div>
+
+      <button id="btn-auto-tour" class="tour-button active" aria-pressed="true" type="button">
+        <span class="tour-btn-text">AUTO TOUR: RUNNING</span>
+        <span class="key-hint">[SPACE]</span>
+        <span class="tour-progress-track"><span id="tour-progress-fill"></span></span>
+      </button>
+
+      <div class="mode-grid">
+        <button type="button" data-mode-btn="HOLDING" aria-pressed="false">
+          <span>HOLDING</span><span class="key-hint">1</span>
+        </button>
+        <button type="button" data-mode-btn="JETTING" class="active" aria-pressed="true">
+          <span>JETTING</span><span class="key-hint">2</span>
+        </button>
+        <button type="button" data-mode-btn="OPTICS_OPEN" aria-pressed="false">
+          <span>OPTICS OPEN</span><span class="key-hint">3</span>
+        </button>
+        <button type="button" data-mode-btn="MANTLE_OPEN" aria-pressed="false">
+          <span>MANTLE OPEN</span><span class="key-hint">4</span>
+        </button>
+        <button type="button" data-mode-btn="ARM_R2_APART" aria-pressed="false">
+          <span>ARM R2 APART</span><span class="key-hint">5</span>
+        </button>
+        <button type="button" data-mode-btn="DEPARTING" aria-pressed="false">
+          <span>DEPARTING</span><span class="key-hint">7</span>
+        </button>
+        <button type="button" data-mode-btn="TEARDOWN" class="span-2" aria-pressed="false">
+          <span>FULL SYSTEM TEARDOWN (600 PARTS)</span><span class="key-hint">6</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Section 2: Display, Studio Lighting & Kinematic Sliders -->
+    <section class="dock-section">
+      <div class="dock-heading-row">
+        <h2 class="dock-heading">DISPLAY &amp; KINEMATICS</h2>
+        <span class="dock-count">60 FPS</span>
+      </div>
+
+      <div class="toggle-grid">
+        <button type="button" id="toggle-labels" class="active" aria-pressed="true">
+          <span>LABELS</span><span class="key-hint">L</span>
+        </button>
+        <button type="button" id="toggle-turntable" aria-pressed="false">
+          <span>TURNTABLE</span><span class="key-hint">T</span>
+        </button>
+        <button type="button" id="toggle-rings" class="active" aria-pressed="true">
+          <span>ORBIT RINGS</span>
+        </button>
+        <button type="button" id="toggle-xray" aria-pressed="false">
+          <span>X-RAY WIRE</span><span class="key-hint">X</span>
+        </button>
+        <button type="button" id="toggle-audio" class="span-2" style="grid-column: span 2" aria-pressed="false">
+          <span>AUDIO FOLEY SYNTHESIZER</span><span class="key-hint">SOUND</span>
+        </button>
+        <button type="button" id="btn-export-video" class="span-2" style="grid-column: span 2">
+          <span id="export-btn-text">EXPORT SHOWCASE VIDEO (WEBM)</span><span class="key-hint">REC</span>
+        </button>
+      </div>
+
+      <div class="theme-strip" role="group" aria-label="Studio Lighting Environment">
+        <button type="button" data-theme-btn="alabaster" class="active">ALABASTER</button>
+        <button type="button" data-theme-btn="graphite">GRAPHITE</button>
+        <button type="button" data-theme-btn="blueprint">BLUEPRINT</button>
+      </div>
+
+      <div class="slider-stack">
+        <div class="slider-row">
+          <div class="slider-label-line">
+            <label for="slider-explode">EXPLODE SEPARATION</label>
+            <span id="val-explode">0%</span>
+          </div>
+          <input id="slider-explode" type="range" min="0" max="100" value="0" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-label-line">
+            <label for="slider-mantle">MANTLE PETAL DEPLOY</label>
+            <span id="val-mantle">0°</span>
+          </div>
+          <input id="slider-mantle" type="range" min="0" max="66" value="0" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-label-line">
+            <label for="slider-optics">OPTICS TELE-BARREL</label>
+            <span id="val-optics">0 mm</span>
+          </div>
+          <input id="slider-optics" type="range" min="0" max="48" value="0" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-label-line">
+            <label for="slider-wave">WAVE PROPULSION FREQ</label>
+            <span id="val-wave">1.0×</span>
+          </div>
+          <input id="slider-wave" type="range" min="0.2" max="2.5" step="0.1" value="1.0" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Subsystems Isolation Tree -->
+    <section class="dock-section">
+      <div class="dock-heading-row">
+        <h2 class="dock-heading">SUBSYSTEMS</h2>
+        <span class="dock-count">01–06</span>
+      </div>
+
+      <div class="subsystem-list">
+        <button type="button" class="sub-btn" data-sub-btn="mantle">
+          <span class="sub-left">
+            <span class="sub-idx">01</span>
+            <span class="sub-name">MANTLE SHELL PETALS</span>
+          </span>
+          <span class="sub-meta">×8 PLATES</span>
+        </button>
+
+        <button type="button" class="sub-btn" data-sub-btn="reactor">
+          <span class="sub-left">
+            <span class="sub-idx">02</span>
+            <span class="sub-name">REACTOR &amp; PUMP CORE</span>
+          </span>
+          <span class="sub-meta">420 BAR</span>
+        </button>
+
+        <button type="button" class="sub-btn" data-sub-btn="optics">
+          <span class="sub-left">
+            <span class="sub-idx">03</span>
+            <span class="sub-name">STEREO TELE-OPTICS</span>
+          </span>
+          <span class="sub-meta">F/1.4 ×2</span>
+        </button>
+
+        <button type="button" class="sub-btn" data-sub-btn="hub">
+          <span class="sub-left">
+            <span class="sub-idx">04</span>
+            <span class="sub-name">RADIAL ARM HUB</span>
+          </span>
+          <span class="sub-meta">8-GIMBAL</span>
+        </button>
+
+        <button type="button" class="sub-btn" data-sub-btn="armLinks">
+          <span class="sub-left">
+            <span class="sub-idx">05</span>
+            <span class="sub-name">ARTICULATED ARM LINKS</span>
+          </span>
+          <span class="sub-meta">×96 LINKS</span>
+        </button>
+
+        <button type="button" class="sub-btn" data-sub-btn="suction">
+          <span class="sub-left">
+            <span class="sub-idx">06</span>
+            <span class="sub-name">VACUUM SUCTION WHEELS</span>
+          </span>
+          <span class="sub-meta">×192 CUPS</span>
+        </button>
+      </div>
+    </section>
+  </aside>
+
+  <script type="module" src="./src/main.js?v=4"></script>
+</body>
+</html>

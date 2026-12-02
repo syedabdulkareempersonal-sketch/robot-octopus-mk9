@@ -1,0 +1,15 @@
+{
+  "name": "robot-octopus-mk9",
+  "version": "1.0.0",
+  "description": "OCTO-SYNTH MK.IX — Interactive 3D Biomechanical Robotics & 600-Part Teardown Lab",
+  "scripts": {
+    "start": "node ./scripts/serve.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "three": "^0.170.0"
+  }
+}
